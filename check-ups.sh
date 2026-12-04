@@ -2,7 +2,7 @@
 
 WEBHOOK="<WEBHOOK_URL>"
 
-UPS_DATA=$(upsc eaton@localhost 2>/dev/null)
+UPS_DATA=$(upsc apc@localhost 2>/dev/null)
 
 BATTERY_CHARGE=$(echo "$UPS_DATA" | grep '^battery.charge:' | awk '{print $2}')
 RUNTIME=$(echo "$UPS_DATA" | grep '^battery.runtime:' | awk '{print $2}')
