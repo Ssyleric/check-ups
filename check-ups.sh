@@ -1,6 +1,6 @@
 #!/bin/bash
 
-WEBHOOK="https://discord.com/api/webhooks/1234567890987654321/uswshgiuhagibisbvdiabviusgbpurghruwghrubbxncvbnz,nbviuefg9pqeuwhrfguhs"
+WEBHOOK="<WEBHOOK_URL>"
 
 UPS_DATA=$(upsc eaton@localhost 2>/dev/null)
 
