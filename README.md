@@ -1,84 +1,84 @@
-# Statut *UPS* (NUT) avec notification Discord
+# UPS (NUT) status with Discord notification
 
-⚡ **Objectif**  
-Interroger un **UPS** via **NUT** (`upsc`) et envoyer un **état synthétique** vers **Discord** (webhook) : modèle, charge batterie, autonomie, charge appliquée, tensions entrée/sortie, puissance, statut.
+⚡ **Purpose**
+Query a **UPS** through **NUT** (`upsc`) and send a **summary status** to **Discord** (webhook): model, battery charge, runtime, applied load, input and output voltage, power, status.
 
 ---
 
-## 🧩 Fonctionnement (résumé)
-1. Récupère l’ensemble des métriques via :  
+## 🧩 How it works (summary)
+1. Retrieve all metrics with:
    ```bash
-   upsc eaton@localhost
+   upsc apc@localhost
    ```
-2. Extrait les champs clefs (via `grep`/`awk`/`cut`) :  
-   - `battery.charge`, `battery.runtime`, `ups.load`, `ups.status`, `input.voltage`, `output.voltage`, `ups.power`, `device.model`.  
-3. Compose un **message multi‑ligne** et l’envoie à **Discord** via `jq` + `curl`.
+2. Extract the key fields (with `grep`/`awk`/`cut`):
+   - `battery.charge`, `battery.runtime`, `ups.load`, `ups.status`, `input.voltage`, `output.voltage`, `ups.power`, `device.model`.
+3. Build a **multi-line message** and send it to **Discord** with `jq` and `curl`.
 
 ---
 
-## ✅ Prérequis
-- **NUT** (Network UPS Tools) installé et configuré.  
-- Un **UPS** accessible sous l’identifiant **`eaton@localhost`** (adapter si besoin).  
-  Test rapide :  
+## ✅ Requirements
+- **NUT** (Network UPS Tools) installed and configured.
+- A **UPS** reachable under the identifier **`apc@localhost`** (APC Smart-UPS 750 on the PVE host; adapt if needed).
+  Quick test:
   ```bash
-  upsc eaton@localhost | head -n 20
+  upsc apc@localhost | head -n 20
   ```
-- Accès **HTTP sortant** vers Discord.  
-- **`jq`** installé (nécessaire pour sérialiser le JSON) :  
+- **Outbound HTTP** access to Discord.
+- **`jq`** installed (needed to serialize the JSON):
   ```bash
   apt update && apt install -y jq
   ```
 
 ---
 
-## 🔧 Variables (dans le script)
-| Variable  | Par défaut                            | Description |
+## 🔧 Variables (in the script)
+| Variable | Default | Description |
 |-----------|----------------------------------------|-------------|
-| `WEBHOOK` | `https://discord.com/api/webhooks/...` | URL du **Discord Webhook** de destination. |
+| `WEBHOOK` | `<WEBHOOK_URL>` | URL of the destination **Discord webhook**. |
 
-> ℹ️ Pour un autre nom d’UPS : remplacez `eaton@localhost` dans le script par votre identifiant NUT (ex. `ups@127.0.0.1`).
+> ℹ️ For another UPS name: replace `apc@localhost` in the script with your NUT identifier (e.g. `ups@127.0.0.1`).
 
 ---
 
 ## 📦 Installation
-1. Copier le script dans votre dépôt de scripts (ex. `/home/scripts`) :  
+1. Copy the script into your scripts folder (e.g. `/home/scripts`):
    ```bash
    install -m 0755 check-ups.sh /home/scripts/check-ups.sh
    ```
-2. Éditer et **renseigner** la variable `WEBHOOK`.  
-3. Vérifier `upsc` :  
+2. Edit the script and **set** the `WEBHOOK` variable.
+3. Check `upsc`:
    ```bash
-   upsc eaton@localhost | egrep 'battery.charge|battery.runtime|ups.load|ups.status|input.voltage|output.voltage|ups.power|device.model'
+   upsc apc@localhost | egrep 'battery.charge|battery.runtime|ups.load|ups.status|input.voltage|output.voltage|ups.power|device.model'
    ```
 
-> 💡 Conformément à votre organisation, `/home/scripts` est le dossier de référence.
+> 💡 `/home/scripts` is the reference folder for scripts.
 
 ---
 
-## ▶️ Utilisation manuelle
+## ▶️ Manual use
 ```bash
 /home/scripts/check-ups.sh
 ```
-- Envoie **immédiatement** un message d’état dans le canal Discord ciblé.
+- Sends a status message **immediately** to the target Discord channel.
 
 ---
 
-## ⏱️ Planification (cron) — état périodique
-Exemple : **toutes les 30 minutes** :  
+## ⏱️ Scheduling (cron): periodic status
+Example: **every 6 hours** (minute 6), as deployed on the PVE host:
 ```cron
-*/30 * * * * /home/scripts/check-ups.sh
+6 */6 * * * bash /home/scripts/check-ups.sh
 ```
-- Pour historiser côté hôte :  
+- To keep a log on the host:
   ```cron
-  */30 * * * * /home/scripts/check-ups.sh >> /var/log/check-ups.cron.log 2>&1
+  6 */6 * * * bash /home/scripts/check-ups.sh >> /var/log/check-ups.cron.log 2>&1
   ```
 
 ---
 
-## 🔔 Format du message Discord
-Exemple de payload :  
+## 🔔 Discord message format
+Example payload (the message text is in French, as in the script):
 ```
-** ⚡️  Status UPS ⚡️ **
+** ⚡️ Status UPS ⚡️ **
 🖥️ Modèle : <device.model>
 🔋 Charge batterie : <battery.charge> %
 ⏳ Autonomie estimée : <battery.runtime> sec
@@ -88,41 +88,41 @@ Exemple de payload :
 🔋 Puissance : <ups.power> VA
 💡 Statut UPS : <ups.status>
 ```
-- Compatible avec la **limite 2000 caractères** ; le message reste concis.
+- Compatible with the **2000 character limit**; the message stays short.
 
 ---
 
-## 🧰 Dépannage
-- **Pas de sortie `upsc`** :  
-  - Vérifier la **configuration NUT** (`upsd`, nom d’UPS, droits).  
-- **Rien dans Discord** :  
-  - Vérifier `WEBHOOK`, réseau/DNS sortant, erreurs `curl`.  
-- **Champs vides** :  
-  - Certains onduleurs ne fournissent pas `ups.power` ou `output.voltage`. Adaptez l’affichage si nécessaire.
+## 🧰 Troubleshooting
+- **No `upsc` output**:
+  - Check the **NUT configuration** (`upsd`, UPS name, permissions).
+- **Nothing in Discord**:
+  - Check `WEBHOOK`, outbound network/DNS, `curl` errors.
+- **Empty fields**:
+  - Some UPS models do not provide `ups.power` or `output.voltage`. Adapt the display if needed.
 
 ---
 
-## 🔒 Sécurité & impacts
-- Le script est **lecture seule** (pas d’arrêt/commande vers l’UPS).  
-- Le webhook Discord est un **secret d’émission** : protégez le fichier, limitez les droits (`chmod 0755`, ou `0600` si vous stockez des secrets).
+## 🔒 Security and impact
+- The script is **read-only** (no shutdown or command sent to the UPS).
+- The Discord webhook is a **sending secret**: protect the file and limit its permissions (`chmod 0755`, or `0600` if you store secrets).
 
 ---
 
-## ✨ Améliorations suggérées (optionnelles)
-- Ajouter un **fichier d’état** pour éviter d’envoyer trop souvent le même statut si aucune variation.  
-- Ajouter un **seuil d’alerte** (ex. batterie < 40%, runtime < 600 s) avec un **cooldown**.  
-- Joindre un **fichier log** en pièce jointe (`curl -F`) pour archivage côté Discord.  
-- Uniformiser le style d’envoi avec `jq -Rs` si vous souhaitez forcer l’escape multiligne comme vos autres scripts.
+## ✨ Suggested improvements (optional)
+- Add a **state file** to avoid sending the same status too often when nothing changes.
+- Add an **alert threshold** (e.g. battery < 40%, runtime < 600 s) with a **cooldown**.
+- Attach a **log file** (`curl -F`) for archiving on the Discord side.
+- Use `jq -Rs` for sending, to force multi-line escaping like your other scripts.
 
 ---
 
-## 🗑️ Désinstallation
+## 🗑️ Uninstall
 ```bash
-crontab -e   # retirer l'entrée si ajoutée
+crontab -e # remove the entry if added
 rm -f /home/scripts/check-ups.sh /var/log/check-ups.cron.log
 ```
 
 ---
 
-## 📄 Licence
-Utilisation interne. Adapter selon votre politique de sécurité.
+## 📄 License
+Internal use. Adapt to your security policy.
